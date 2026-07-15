@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>山川之美 · 《答謝中書書》3D 山水沉浸闖關</title>
+<style>
+  :root{
+    --silk:#e9dcc0; --ink:#2b2521; --ink-soft:#5b5147;
+    --qing:#2e5f7e; --qing-deep:#1f4459; --lu:#4f8163; --lu-deep:#356149;
+    --zhu:#b0392b; --zhu-deep:#8f2c20; --jin:#b48a4a;
+    --glass:rgba(30,42,52,.42);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;min-height:100%}
+  body{
+    font-family:"STKaiti","KaiTi","楷体",'Songti SC','STSong',serif;
+    color:#f4ecdb; overflow-x:hidden;
+  }
+  /* 天空（動態漸變，可轉入黃昏） */
+  #sky{position:fixed;inset:0;z-index:0;
+    background:linear-gradient(180deg,#acd4e2 0%,#c9dbdc 45%,#e6dcc4 100%);
+    transition:none;}
+  /* 3D 畫布 */
+  #bg{position:fixed;inset:0;z-index:1;display:block}
+  /* 內容層 */
+  .wrap{position:relative;z-index:2;max-width:840px;margin:0 auto;
+    padding:26px 18px 90px;min-height:100vh;display:flex;flex-direction:column}
+
+  header{text-align:center;text-shadow:0 2px 10px rgba(20,30,25,.5)}
+  .eyebrow{letter-spacing:.9em;font-size:12px;color:#e9dfca;padding-left:.9em;margin-bottom:8px;opacity:.9}
+  h1{font-size:clamp(30px,7vw,50px);margin:0;font-weight:400;letter-spacing:.2em;color:#fff}
+  h1 .seal{display:inline-block;vertical-align:middle;margin-left:.3em;width:.82em;height:.82em;
+    font-size:.5em;line-height:.82em;background:var(--zhu);color:#f3e6cf;border-radius:5px;
+    text-align:center;transform:translateY(-.15em) rotate(-4deg);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  .byline{margin-top:10px;color:#efe6d0;font-size:14px;letter-spacing:.24em}
+  .byline b{color:#ffd9a0;font-weight:400}
+  .hint{margin-top:8px;font-size:12px;letter-spacing:.2em;color:#e5dcc6;opacity:.75}
+  .hint span{display:inline-block;padding:2px 10px;border:1px solid rgba(255,255,255,.35);border-radius:20px}
+
+  /* 進度石階 */
+  .steps{display:flex;justify-content:center;gap:7px;margin:18px 0 4px;flex-wrap:wrap}
+  .step{display:flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.08em;
+    color:#eadfc8;padding:5px 11px;border-radius:20px;
+    border:1px solid rgba(255,255,255,.28);background:rgba(20,32,40,.35);
+    backdrop-filter:blur(4px);transition:.35s}
+  .step .dot{width:19px;height:19px;border-radius:50%;flex:none;display:grid;place-items:center;
+    font-size:11px;background:rgba(255,255,255,.2);color:#f2e8d2}
+  .step.active{border-color:var(--jin);color:#ffe6b8;background:rgba(180,138,74,.28)}
+  .step.active .dot{background:var(--jin);color:#3a2c12}
+  .step.done{color:#bfe6cf}
+  .step.done .dot{background:var(--lu);color:#eef7ef}
+
+  /* 玻璃面板 */
+  .panel{margin-top:20px;background:var(--glass);
+    border:1px solid rgba(255,255,255,.22);border-radius:16px;
+    padding:26px 24px 28px;position:relative;
+    box-shadow:0 18px 50px rgba(10,20,25,.45);
+    backdrop-filter:blur(9px) saturate(1.1);-webkit-backdrop-filter:blur(9px) saturate(1.1)}
+  .lv-tag{display:inline-block;font-size:12px;letter-spacing:.32em;color:#fff;
+    background:rgba(31,68,89,.85);padding:4px 12px 4px 16px;border-radius:6px;margin-bottom:12px}
+  .q-title{font-size:clamp(20px,4vw,26px);margin:0 0 6px;font-weight:400;letter-spacing:.06em;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+  .q-sub{color:#e9dfca;font-size:14px;margin:0 0 20px;letter-spacing:.05em;line-height:1.75}
+  .q-sub b{color:#ffd9a0;font-weight:400}
+
+  .cards{display:flex;flex-wrap:wrap;gap:10px}
+  .card{font-family:inherit;font-size:17px;letter-spacing:.06em;cursor:pointer;color:#f5eeddff;
+    background:rgba(20,30,36,.5);border:1.5px solid rgba(255,255,255,.28);
+    border-radius:10px;padding:13px 16px;transition:.16s;line-height:1.5;text-align:left;
+    backdrop-filter:blur(3px)}
+  .card:hover{transform:translateY(-2px);border-color:#ffe6b8;background:rgba(46,95,126,.55)}
+  .card:focus-visible{outline:3px solid var(--jin);outline-offset:2px}
+  .card.chosen{background:var(--qing);color:#fff;border-color:#bfe0f0}
+  .card.right{background:var(--lu);color:#fff;border-color:#bff0cf;animation:pop .4s}
+  .card.wrong{background:rgba(176,57,43,.72);border-color:#f0b6ac;color:#fff;animation:shake .4s}
+  .card[disabled]{cursor:default;opacity:.9}
+  @keyframes pop{0%{transform:scale(.9)}60%{transform:scale(1.07)}100%{transform:scale(1)}}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+  .slots{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+  .slot{min-height:46px;border:2px dashed rgba(255,255,255,.35);border-radius:10px;
+    display:flex;align-items:center;padding:6px 14px;gap:10px;background:rgba(255,255,255,.08);
+    font-size:17px;letter-spacing:.06em;color:#f4ecdb}
+  .slot .num{width:24px;height:24px;border-radius:50%;flex:none;background:var(--jin);color:#2a1f0c;
+    display:grid;place-items:center;font-size:13px}
+  .slot.filled{border-style:solid;border-color:#bfe0f0}
+  .bank{display:flex;flex-wrap:wrap;gap:9px}
+
+  .match-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .col-title{font-size:12px;letter-spacing:.3em;color:#e9dfca;text-align:center;margin-bottom:10px}
+  .match-col{display:flex;flex-direction:column;gap:9px}
+  .match-col .card.matched{background:var(--lu);color:#fff;border-color:#bff0cf;cursor:default}
+
+  .cloze{font-size:20px;line-height:2.4;letter-spacing:.08em;margin-bottom:18px;color:#fff}
+  .blank{display:inline-block;min-width:74px;text-align:center;border-bottom:2px solid #ffd9a0;
+    margin:0 4px;color:#ffd9a0;padding:0 6px}
+
+  .feedback{margin-top:18px;min-height:26px;font-size:15px;letter-spacing:.04em;color:#bfe6cf;opacity:0;transition:.3s;line-height:1.7}
+  .feedback.show{opacity:1}
+  .feedback.bad{color:#f3b7ab}
+
+  .actions{display:flex;justify-content:space-between;align-items:center;margin-top:22px;gap:12px;flex-wrap:wrap}
+  .score{font-size:14px;color:#e9dfca;letter-spacing:.08em}
+  .score b{color:#ffd9a0;font-size:20px;font-weight:400;margin:0 2px}
+  .btn{font-family:inherit;font-size:16px;letter-spacing:.14em;cursor:pointer;border:none;border-radius:9px;
+    padding:11px 24px;color:#fff;background:var(--zhu);transition:.2s;box-shadow:0 4px 14px rgba(176,57,43,.4)}
+  .btn:hover{background:var(--zhu-deep);transform:translateY(-1px)}
+  .btn:disabled{background:rgba(120,110,90,.5);box-shadow:none;cursor:not-allowed;transform:none}
+  .btn.ghost{background:rgba(255,255,255,.12);color:#eadfc8;box-shadow:none;border:1px solid rgba(255,255,255,.3)}
+  .btn.ghost:hover{background:rgba(255,255,255,.22)}
+  .btn:focus-visible{outline:3px solid var(--jin);outline-offset:2px}
+
+  /* 景象揭示浮字 */
+  #toast{position:fixed;top:14%;left:50%;transform:translateX(-50%) scale(.8);z-index:4;
+    font-size:clamp(30px,8vw,64px);letter-spacing:.35em;color:#fff;font-weight:400;
+    text-shadow:0 4px 24px rgba(0,0,0,.55),0 0 40px rgba(255,220,150,.5);
+    opacity:0;pointer-events:none;transition:.5s;padding-left:.35em}
+
+  .finale{text-align:center;padding:10px 8px}
+  .finale h2{font-size:clamp(24px,6vw,40px);font-weight:400;letter-spacing:.2em;margin:6px 0 4px;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.5)}
+  .finale .poem{font-size:18px;line-height:2.2;letter-spacing:.12em;color:#f4ecdb;margin:16px auto;max-width:520px;text-shadow:0 1px 8px rgba(0,0,0,.4)}
+  .rank{display:inline-block;margin:6px 0 4px;font-size:20px;letter-spacing:.3em;color:#fff;background:var(--lu-deep);padding:8px 26px;border-radius:8px}
+  .bigseal{width:112px;height:112px;margin:18px auto 6px;background:var(--zhu);border-radius:12px;color:#f3e6cf;
+    display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.4);border:3px solid rgba(255,255,255,.28);
+    transform:rotate(-5deg) scale(0);animation:stamp .6s .15s forwards cubic-bezier(.2,1.4,.4,1)}
+  @keyframes stamp{to{transform:rotate(-5deg) scale(1)}}
+  .bigseal span{font-size:26px;letter-spacing:.1em;line-height:1.15;text-align:center;writing-mode:vertical-rl}
+
+  footer{margin-top:auto;padding-top:26px;text-align:center;color:#e5dcc6;font-size:12px;letter-spacing:.16em;line-height:1.9;text-shadow:0 1px 6px rgba(0,0,0,.4);opacity:.9}
+
+  #loading{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#cde0e6;
+    color:#2b2521;font-size:18px;letter-spacing:.3em;transition:opacity .6s}
+  #loading.hide{opacity:0;pointer-events:none}
+
+  @media(max-width:560px){.match-grid{gap:12px}.cloze{font-size:17px;line-height:2.6}.step{font-size:11px;padding:4px 8px}}
+  @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<canvas id="bg"></canvas>
+<div id="toast"></div>
+<div id="loading">正在展開山水……</div>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">南朝 · 陶弘景</div>
+    <h1>山川之美<span class="seal">賞</span></h1>
+    <div class="byline">《答謝中書書》· 3D 山水沉浸闖關 · 與謝公同<b>與</b>其奇</div>
+    <div class="hint"><span>✦ 拖曳畫面可環視山水　滾輪縮放</span></div>
+  </header>
+
+  <div class="steps" id="steps"></div>
+  <div class="panel" id="panel"></div>
+
+  <footer>
+    以文築境 · 五關通則山水成 · 「實是欲界之仙都」<br>
+    山川之美，古來共談。高峰入雲，清流見底。兩岸石壁，五色交輝。青林翠竹，四時俱備。<br>
+    曉霧將歇，猿鳥亂鳴；夕日欲頹，沉鱗競躍。實是欲界之仙都。自康樂以來，未復有能與其奇者。
+  </footer>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ============================================================
+   一、3D 山水世界
+   ============================================================ */
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const canvas = document.getElementById('bg');
+const skyEl = document.getElementById('sky');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xcfe0e4, 55, 135);
+
+const camera = new THREE.PerspectiveCamera(52, innerWidth/innerHeight, 0.1, 400);
+camera.position.set(0, 20, 52);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.target.set(0, 8, 0);
+controls.minDistance = 24;
+controls.maxDistance = 90;
+controls.maxPolarAngle = Math.PI*0.49;
+controls.autoRotate = !reduceMotion;
+controls.autoRotateSpeed = 0.55;
+controls.enablePan = false;
+
+// 光
+scene.add(new THREE.HemisphereLight(0xdfeaf0, 0x4a5a3a, 0.95));
+const sunLight = new THREE.DirectionalLight(0xfff2d8, 1.15);
+sunLight.position.set(-30, 42, 20);
+scene.add(sunLight);
+const fillLight = new THREE.DirectionalLight(0x9fc0d8, 0.4);
+fillLight.position.set(30, 20, -25);
+scene.add(fillLight);
+
+// 地面
+const groundMat = new THREE.MeshStandardMaterial({color:0x6f7a4e, roughness:1, flatShading:true});
+const ground = new THREE.Mesh(new THREE.CircleGeometry(120, 48), groundMat);
+ground.rotation.x = -Math.PI/2;
+ground.position.y = -0.2;
+scene.add(ground);
+
+// 工具：低多邊形材質
+const mat = (c,opt={}) => new THREE.MeshStandardMaterial(Object.assign({color:c, flatShading:true, roughness:.92},opt));
+function rand(a,b){return a+Math.random()*(b-a);}
+
+/* --- 群峰 gMount：高峰入雲 --- */
+const gMount = new THREE.Group();
+(function(){
+  const specs = [
+    {x:-6,  z:-46, h:52, r:20, c:0x2f5f7e},
+    {x:20,  z:-52, h:44, r:17, c:0x27506a},
+    {x:-30, z:-40, h:40, r:16, c:0x356a86},
+    {x:38,  z:-38, h:34, r:14, c:0x2b5872},
+    {x:-48, z:-30, h:30, r:13, c:0x3c6f5b},
+    {x:52,  z:-24, h:26, r:12, c:0x437a62},
+    {x:4,   z:-64, h:60, r:22, c:0x214760},
+  ];
+  specs.forEach(s=>{
+    const geo = new THREE.ConeGeometry(s.r, s.h, 5);
+    geo.translate(0, s.h/2, 0);               // 錐底貼地，成長方向朝上
+    const m = new THREE.Mesh(geo, mat(s.c));
+    m.position.set(s.x, 0, s.z);
+    m.rotation.y = rand(0,Math.PI);
+    gMount.add(m);
+    if(s.h>34){                                // 雪頂
+      const cap = new THREE.ConeGeometry(s.r*0.34, s.h*0.2, 5);
+      cap.translate(0, s.h - s.h*0.1, 0);
+      const cm = new THREE.Mesh(cap, mat(0xeef4f5,{roughness:.7}));
+      cm.rotation.copy(m.rotation);
+      cm.position.copy(m.position);
+      gMount.add(cm);
+    }
+  });
+})();
+scene.add(gMount);
+
+/* --- 清流 gWater：清流見底 + 沉鱗 --- */
+const gWater = new THREE.Group();
+const waterGeo = new THREE.PlaneGeometry(80, 60, 40, 30);
+const waterMat = new THREE.MeshStandardMaterial({color:0x2e7f9e, transparent:true, opacity:0.82, roughness:.35, metalness:.1, flatShading:true});
+const water = new THREE.Mesh(waterGeo, waterMat);
+water.rotation.x = -Math.PI/2;
+water.position.set(0, 0.6, 26);
+gWater.add(water);
+// 卵石
+for(let i=0;i<26;i++){
+  const p = new THREE.Mesh(new THREE.DodecahedronGeometry(rand(0.5,1.3)), mat(0xccbb93,{roughness:1}));
+  p.position.set(rand(-34,34), 0.1, rand(6,48));
+  p.scale.y = 0.5;
+  gWater.add(p);
+}
+// 游魚
+const fishes = [];
+for(let i=0;i<7;i++){
+  const f = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.5,1.7,4), mat(0xf1e6d0,{roughness:.6,emissive:0x222018}));
+  body.rotation.z = Math.PI/2;
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.5,0.8,4), mat(0xe4d3b0));
+  tail.rotation.z = -Math.PI/2; tail.position.x = -1.1;
+  f.add(body,tail);
+  f.userData = {x:rand(-28,28), z:rand(10,44), phase:rand(0,6.28), speed:rand(.6,1.1)};
+  f.position.set(f.userData.x, 0.7, f.userData.z);
+  gWater.add(f); fishes.push(f);
+}
+scene.add(gWater);
+
+/* --- 石壁 gCliff：兩岸石壁，五色交輝 --- */
+const gCliff = new THREE.Group();
+(function(){
+  const cols = [0x8a5a4a,0x7a5a8f,0x4f8163,0xb0824a,0x51707e];
+  const place = [{x:-46,z:14},{x:48,z:10},{x:-52,z:-6},{x:54,z:-14}];
+  place.forEach((p,i)=>{
+    const grp = new THREE.Group();
+    for(let k=0;k<4;k++){
+      const g = new THREE.DodecahedronGeometry(rand(4,8),0);
+      const c = cols[(i+k)%cols.length];
+      const m = new THREE.Mesh(g, mat(c,{roughness:1}));
+      m.position.set(rand(-3,3), rand(2,12), rand(-3,3));
+      m.rotation.set(rand(0,3),rand(0,3),rand(0,3));
+      m.scale.set(rand(.8,1.4), rand(1.2,2.2), rand(.8,1.4));
+      grp.add(m);
+    }
+    grp.position.set(p.x,0,p.z);
+    gCliff.add(grp);
+  });
+})();
+scene.add(gCliff);
+
+/* --- 青林翠竹 gForest --- */
+const gForest = new THREE.Group();
+(function(){
+  function tree(x,z){
+    const t = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.7,4,5), mat(0x6b4a2e));
+    trunk.position.y = 2; t.add(trunk);
+    const cols=[0x356149,0x437a5a,0x2f6b4c];
+    for(let k=0;k<3;k++){
+      const f = new THREE.Mesh(new THREE.ConeGeometry(3.4-k*0.7, 4, 6), mat(cols[k%3]));
+      f.position.y = 4.5 + k*2.2; t.add(f);
+    }
+    t.position.set(x,0,z);
+    t.scale.setScalar(rand(.8,1.3));
+    return t;
+  }
+  function bamboo(x,z){
+    const b = new THREE.Group();
+    const n = 3+Math.floor(Math.random()*3);
+    for(let i=0;i<n;i++){
+      const h = rand(9,15);
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.32,h,6), mat(0x6fa06b,{roughness:.8}));
+      st.position.set(rand(-1.2,1.2), h/2, rand(-1.2,1.2));
+      b.add(st);
+      const lf = new THREE.Mesh(new THREE.ConeGeometry(1.4,2.4,4), mat(0x7bb377));
+      lf.position.set(st.position.x, h-1, st.position.z);
+      b.add(lf);
+    }
+    b.position.set(x,0,z); return b;
+  }
+  const spots=[[-40,26],[-34,34],[42,28],[36,36],[-26,44],[30,46]];
+  spots.forEach((s,i)=> gForest.add(i%2? bamboo(s[0],s[1]) : tree(s[0],s[1])));
+  gForest.add(tree(-44,18), tree(46,16), bamboo(-30,40), bamboo(40,20));
+})();
+scene.add(gForest);
+
+/* --- 夕日 / 曉霧 / 飛鳥 gSun --- */
+const gSun = new THREE.Group();
+const sunCore = new THREE.Mesh(new THREE.SphereGeometry(6,24,24), new THREE.MeshBasicMaterial({color:0xffcf6b}));
+sunCore.position.set(0, 40, -70);
+gSun.add(sunCore);
+const glowMat = new THREE.SpriteMaterial({color:0xffd98a, transparent:true, opacity:.55,
+  blending:THREE.AdditiveBlending});
+const glow = new THREE.Sprite(glowMat);
+glow.scale.set(40,40,1); glow.position.copy(sunCore.position);
+gSun.add(glow);
+scene.add(gSun);
+
+// 曉霧粒子
+const gMist = new THREE.Group();
+(function(){
+  const N=260, geo=new THREE.BufferGeometry(), pos=new Float32Array(N*3);
+  for(let i=0;i<N;i++){pos[i*3]=rand(-70,70);pos[i*3+1]=rand(1,8);pos[i*3+2]=rand(-50,55);}
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  const m=new THREE.PointsMaterial({color:0xffffff, size:5.5, transparent:true, opacity:.28,
+    depthWrite:false, blending:THREE.AdditiveBlending});
+  gMist.add(new THREE.Points(geo,m));
+})();
+scene.add(gMist);
+
+// 飛鳥（通關時掠過）
+const birds=[];
+const gBirds=new THREE.Group();
+for(let i=0;i<9;i++){
+  const b=new THREE.Group();
+  const wl=new THREE.Mesh(new THREE.ConeGeometry(0.4,2,3), mat(0x2b2521)); wl.rotation.z=Math.PI/2.4; wl.position.x=-0.7;
+  const wr=wl.clone(); wr.rotation.z=-Math.PI/2.4; wr.position.x=0.7;
+  b.add(wl,wr);
+  b.userData={r:rand(30,60), y:rand(24,40), a:rand(0,6.28), s:rand(.15,.32), tilt:rand(-.3,.3)};
+  gBirds.add(b); birds.push(b);
+}
+scene.add(gBirds);
+
+/* --- 初始：全部隱藏，待闖關逐一顯現 --- */
+[gMount,gWater,gCliff,gForest,gSun,gMist,gBirds].forEach(g=>{g.visible=false;g.scale.setScalar(0.0001);});
+
+/* ============================================================
+   二、補間動畫 & 揭示
+   ============================================================ */
+const tweens=[];
+const easeOutCubic = x=>1-Math.pow(1-x,3);
+const easeOutBack  = x=>{const c=1.7;return 1+ (c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2);};
+function tween(dur, update, ease=easeOutCubic, done){tweens.push({t:0,dur,update,ease,done});}
+function updateTweens(dt){
+  for(let i=tweens.length-1;i>=0;i--){const tw=tweens[i];tw.t+=dt;let k=Math.min(1,tw.t/tw.dur);
+    tw.update(tw.ease(k)); if(k>=1){tw.done&&tw.done();tweens.splice(i,1);}}
+}
+function revealGroup(g, dur=1.5){
+  g.visible=true;
+  tween(dur, k=>{const s=Math.max(0.0001,k); g.scale.setScalar(s);}, easeOutBack);
+}
+// 鏡頭聚焦某點後回到環視
+function focusCam(pt, dist=42, dur=1.6){
+  if(reduceMotion) return;
+  controls.autoRotate=false;
+  const startT=controls.target.clone();
+  const dir=new THREE.Vector3().subVectors(camera.position, startT).setLength(dist);
+  const endT=pt.clone();
+  const endP=endT.clone().add(new THREE.Vector3(dir.x, Math.max(14,dir.y*.7+8), dir.z));
+  const startP=camera.position.clone();
+  tween(dur, k=>{
+    controls.target.lerpVectors(startT,endT,k);
+    camera.position.lerpVectors(startP,endP,k);
+  }, easeOutCubic, ()=>{ setTimeout(()=>{controls.autoRotate=!reduceMotion;}, 1400); });
+}
+
+// 天色：白晝 → 黃昏
+const skyDay = {top:[172,212,226], mid:[201,219,220], bot:[230,220,196], fog:0xcfe0e4};
+const skyDusk= {top:[201,111,63], mid:[224,150,96], bot:[242,211,160], fog:0xe6c79a};
+function rgb(a){return `rgb(${a[0]|0},${a[1]|0},${a[2]|0})`;}
+function setSky(s){
+  skyEl.style.background=`linear-gradient(180deg,${rgb(s.top)} 0%,${rgb(s.mid)} 45%,${rgb(s.bot)} 100%)`;
+  scene.fog.color.setHex(s.fog);
+}
+function toDusk(dur=3){
+  const a=skyDay, b=skyDusk;
+  tween(dur, k=>{
+    const lerp=(x,y)=>x.map((v,i)=>v+(y[i]-v)*k);
+    const fc=new THREE.Color(a.fog).lerp(new THREE.Color(b.fog),k);
+    skyEl.style.background=`linear-gradient(180deg,${rgb(lerp(a.top,b.top))} 0%,${rgb(lerp(a.mid,b.mid))} 45%,${rgb(lerp(a.bot,b.bot))} 100%)`;
+    scene.fog.color.copy(fc);
+    sunLight.color.setRGB(1, 0.95-0.25*k, 0.85-0.35*k);
+  });
+}
+setSky(skyDay);
+
+// 揭示浮字
+const toastEl=document.getElementById('toast');
+let toastTimer=null;
+function showToast(txt){
+  toastEl.textContent=txt;
+  toastEl.style.transition='none'; toastEl.style.opacity='0'; toastEl.style.transform='translateX(-50%) scale(.8)';
+  requestAnimationFrame(()=>{
+    toastEl.style.transition='.6s cubic-bezier(.2,1.3,.4,1)';
+    toastEl.style.opacity='1'; toastEl.style.transform='translateX(-50%) scale(1)';
+  });
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{toastEl.style.opacity='0';toastEl.style.transform='translateX(-50%) scale(1.1)';},2200);
+}
+
+// 每關對應的 3D 揭示
+function reveal3D(key){
+  if(key==='order'){ revealGroup(gMount,1.7); focusCam(new THREE.Vector3(0,26,-46),56); showToast('高峰入雲'); }
+  else if(key==='word'){ revealGroup(gWater,1.4); revealGroup(gMist,1.2); focusCam(new THREE.Vector3(0,4,26),40); showToast('清流見底'); }
+  else if(key==='scene'){ revealGroup(gCliff,1.5); focusCam(new THREE.Vector3(0,10,0),52); showToast('五色交輝'); }
+  else if(key==='cloze'){ revealGroup(gForest,1.5); focusCam(new THREE.Vector3(0,8,34),46); showToast('青林翠竹'); }
+  else if(key==='quiz'){ revealGroup(gSun,1.8); revealGroup(gBirds,1.2); toDusk(3.2); focusCam(new THREE.Vector3(0,34,-60),64); showToast('夕日沉鱗'); }
+}
+
+/* ============================================================
+   三、渲染迴圈
+   ============================================================ */
+const clock=new THREE.Clock();
+const waterPos=waterGeo.attributes.position;
+const waterBase=waterPos.array.slice();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  const t=clock.elapsedTime;
+  updateTweens(dt);
+
+  // 水波
+  if(gWater.visible){
+    for(let i=0;i<waterPos.count;i++){
+      const x=waterBase[i*3], y=waterBase[i*3+1];
+      waterPos.setZ(i, Math.sin(x*0.18+t*1.3)*0.6 + Math.cos(y*0.2+t*1.1)*0.6);
+    }
+    waterPos.needsUpdate=true;
+    // 游魚躍動
+    fishes.forEach(f=>{
+      const u=f.userData; const ph=t*u.speed+u.phase;
+      f.position.z = u.z + Math.sin(ph)*6;
+      f.position.x = u.x + Math.cos(ph*0.6)*4;
+      const leap=Math.max(0,Math.sin(ph*1.3));
+      f.position.y = 0.7 + leap*leap*2.4;
+      f.rotation.y = Math.atan2(Math.cos(ph)*6, -Math.sin(ph*0.6)*4);
+      f.rotation.z = -leap*0.6;
+    });
+  }
+  // 霧氣漂移
+  if(gMist.visible){ gMist.rotation.y += dt*0.02; gMist.children[0].position.x = Math.sin(t*0.2)*4; }
+  // 飛鳥盤旋
+  if(gBirds.visible){
+    birds.forEach(b=>{const u=b.userData; u.a+=dt*u.s;
+      b.position.set(Math.cos(u.a)*u.r, u.y+Math.sin(u.a*2)*2, Math.sin(u.a)*u.r - 20);
+      b.rotation.y=-u.a+Math.PI/2; b.rotation.z=Math.sin(t*6+u.a)*0.3+u.tilt;
+    });
+  }
+  controls.update();
+  renderer.render(scene,camera);
+}
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+
+// 啟動
+animate();
+setTimeout(()=>document.getElementById('loading').classList.add('hide'), 500);
+
+/* ============================================================
+   四、闖關邏輯（五關）
+   ============================================================ */
+const LEVELS=[
+  {key:"order", name:"名句歸位"},
+  {key:"word",  name:"字詞解謎"},
+  {key:"scene", name:"景象連連"},
+  {key:"cloze", name:"填空補全"},
+  {key:"quiz",  name:"融會貫通"}
+];
+const state={i:0, score:0};
+const panel=document.getElementById('panel');
+const stepsEl=document.getElementById('steps');
+
+function renderSteps(){
+  stepsEl.innerHTML='';
+  LEVELS.forEach((lv,idx)=>{
+    const d=document.createElement('div');
+    d.className='step'+(idx<state.i?' done':'')+(idx===state.i?' active':'');
+    d.innerHTML='<span class="dot">'+(idx<state.i?'✓':(idx+1))+'</span>'+lv.name;
+    stepsEl.appendChild(d);
+  });
+}
+function feedback(el,msg,ok){el.textContent=msg;el.className='feedback show'+(ok?'':' bad');}
+function addScore(n){state.score+=n;}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+/* 關卡1：名句歸位 */
+const ORDER=[
+  "山川之美，古來共談。","高峰入雲，清流見底。","兩岸石壁，五色交輝。",
+  "青林翠竹，四時俱備。","曉霧將歇，猿鳥亂鳴；夕日欲頹，沉鱗競躍。","實是欲界之仙都。"
+];
+function levelOrder(){
+  const bankArr=shuffle(ORDER.map((t,idx)=>({t,idx})));
+  let placed=[];
+  panel.innerHTML=
+    '<span class="lv-tag">第一關 · 名句歸位</span>'+
+    '<h2 class="q-title">卷未成，句已散</h2>'+
+    '<p class="q-sub">全文由「總起 → 四時之景 → 讚歎」層層展開。請按<b>原文順序</b>點選句子，喚起這片山水。</p>'+
+    '<div class="slots" id="slots"></div><div class="bank cards" id="bank"></div>'+
+    '<div class="feedback" id="fb"></div>'+actionsHTML();
+  const slots=panel.querySelector('#slots');
+  for(let i=0;i<ORDER.length;i++){
+    const s=document.createElement('div');s.className='slot';
+    s.innerHTML='<span class="num">'+(i+1)+'</span><span class="txt" style="opacity:.55">待選……</span>';
+    slots.appendChild(s);
+  }
+  const bankEl=panel.querySelector('#bank'), fb=panel.querySelector('#fb');
+  bankArr.forEach(item=>{
+    const b=document.createElement('button');b.className='card';b.textContent=item.t;b.dataset.idx=item.idx;
+    b.onclick=()=>{
+      if(b.disabled)return; const pos=placed.length; if(pos>=ORDER.length)return;
+      const slot=slots.children[pos];
+      slot.querySelector('.txt').textContent=item.t; slot.querySelector('.txt').style.opacity='1';
+      slot.classList.add('filled'); b.disabled=true; b.classList.add('chosen'); placed.push(item.idx);
+      if(placed.length===ORDER.length) check();
+    };
+    bankEl.appendChild(b);
+  });
+  wireActions(()=>{placed=[];levelOrder();});
+  function check(){
+    if(placed.every((v,i)=>v===i)){
+      feedback(fb,'✓ 卷成！文氣一貫：先總說「山川之美」，再繪晨昏四時之景，終以「欲界之仙都」收束。',true);
+      addScore(20); markSolved();
+    }else{
+      feedback(fb,'✗ 順序尚亂。首句總起、末句讚歎，中間依「峰—水—壁—林」鋪展。再試一次。',false);
+      const r=panel.querySelector('#retry'); if(r)r.disabled=false;
+    }
+  }
+}
+
+/* 關卡2：字詞解謎 */
+const WORDS=[
+  {w:"歇",m:"消散"},{w:"頹",m:"墜落（指太陽西沉）"},{w:"沉鱗",m:"水中潛游的魚"},
+  {w:"與（ㄩˋ）",m:"參與、欣賞領略"},{w:"四時俱備",m:"四季常青、皆有"},{w:"欲界之仙都",m:"人間的仙境"}
+];
+function levelWord(){
+  panel.innerHTML=
+    '<span class="lv-tag">第二關 · 字詞解謎</span>'+
+    '<h2 class="q-title">識得字詞，方見清流</h2>'+
+    '<p class="q-sub">先點左邊字詞，再點右邊解釋，一一<b>配對</b>。</p>'+
+    '<div class="match-grid"><div><div class="col-title">課 文 字 詞</div><div class="match-col" id="colL"></div></div>'+
+    '<div><div class="col-title">白 話 解 釋</div><div class="match-col" id="colR"></div></div></div>'+
+    '<div class="feedback" id="fb"></div>'+actionsHTML(true);
+  const colL=panel.querySelector('#colL'),colR=panel.querySelector('#colR'),fb=panel.querySelector('#fb');
+  let selL=null,done=0;
+  WORDS.forEach((p,idx)=>{const b=document.createElement('button');b.className='card';b.textContent=p.w;b.dataset.idx=idx;
+    b.onclick=()=>{if(b.classList.contains('matched'))return;colL.querySelectorAll('.card').forEach(c=>c.classList.remove('chosen'));b.classList.add('chosen');selL=b;};
+    colL.appendChild(b);});
+  shuffle(WORDS.map((p,idx)=>({m:p.m,idx}))).forEach(p=>{const b=document.createElement('button');b.className='card';b.textContent=p.m;b.dataset.idx=p.idx;
+    b.onclick=()=>{if(b.classList.contains('matched'))return;
+      if(!selL){feedback(fb,'先在左欄選一個字詞，再點這裡配對。',false);return;}
+      if(+selL.dataset.idx===+b.dataset.idx){
+        selL.classList.remove('chosen');selL.classList.add('matched');selL.disabled=true;b.classList.add('matched');b.disabled=true;
+        feedback(fb,'✓ 對！'+WORDS[b.dataset.idx].w+' —— '+WORDS[b.dataset.idx].m,true);selL=null;done++;
+        if(done===WORDS.length){addScore(20);markSolved();feedback(fb,'✓ 字字通透，清流見底。這些正是最易失分的字詞。',true);}
+      }else{
+        const sL=selL;b.classList.add('wrong');selL.classList.add('wrong');
+        setTimeout(()=>{b.classList.remove('wrong');sL.classList.remove('wrong','chosen');},450);selL=null;
+        feedback(fb,'✗ 再想想這個字在句中的意思。',false);
+      }};
+    colR.appendChild(b);});
+  wireActions(null);
+}
+
+/* 關卡3：景象連連 */
+const SCENES=[
+  {q:"高峰入雲",opts:["山峰高聳，直插雲霄","溪水清澈，游魚可數","夕陽西下，倦鳥歸巢"],a:0},
+  {q:"清流見底",opts:["江流湍急，濁浪排空","水極清澈，直見水底","泉水叮咚，繞石而流"],a:1},
+  {q:"兩岸石壁，五色交輝",opts:["峭壁色彩斑斕，交相輝映","石壁光禿，寸草不生","岸邊桃紅柳綠成行"],a:0},
+  {q:"曉霧將歇，猿鳥亂鳴",opts:["夜幕降臨，萬籟俱寂","清晨薄霧將散，猿鳥齊鳴","狂風驟雨，飛鳥四散"],a:1},
+  {q:"夕日欲頹，沉鱗競躍",opts:["正午烈日，魚沉水底","黃昏夕陽將落，游魚爭躍出水","月上柳梢，漁火點點"],a:1}
+];
+function levelScene(){
+  let idx=0,wrong=0;
+  function draw(){const s=SCENES[idx];
+    panel.innerHTML='<span class="lv-tag">第三關 · 景象連連（'+(idx+1)+'/'+SCENES.length+'）</span>'+
+      '<h2 class="q-title">「'+s.q+'」描繪的是——</h2>'+
+      '<p class="q-sub">為每一句尋回它筆下的畫面。</p>'+
+      '<div class="cards" id="opts" style="flex-direction:column"></div><div class="feedback" id="fb"></div>'+actionsHTML(true);
+    const optsEl=panel.querySelector('#opts'),fb=panel.querySelector('#fb');
+    s.opts.forEach((o,i)=>{const b=document.createElement('button');b.className='card';b.textContent=o;
+      b.onclick=()=>{Array.from(optsEl.children).forEach(c=>c.disabled=true);
+        if(i===s.a){b.classList.add('right');feedback(fb,'✓ 正是此景。',true);setTimeout(()=>{idx++;idx<SCENES.length?draw():fin();},700);}
+        else{b.classList.add('wrong');wrong++;optsEl.children[s.a].classList.add('right');feedback(fb,'✗ 再讀一次句子，想像那畫面。正解已標綠。',false);setTimeout(()=>{idx++;idx<SCENES.length?draw():fin();},1300);}};
+      optsEl.appendChild(b);});
+    wireActions(null);
+  }
+  function fin(){addScore(wrong===0?20:14);markSolved();}
+  draw();
+}
+
+/* 關卡4：填空補全 */
+const CLOZE=[
+  {before:"高峰入雲，清流",blank:"見底",after:"。",opts:["見底","無波","映月"]},
+  {before:"兩岸石壁，五色",blank:"交輝",after:"。",opts:["斑斕","交輝","繽紛"]},
+  {before:"青林翠竹，四時",blank:"俱備",after:"。",opts:["常青","俱備","不凋"]},
+  {before:"曉霧將",blank:"歇",after:"，猿鳥亂鳴；",opts:["起","散","歇"]},
+  {before:"夕日欲",blank:"頹",after:"，沉鱗競躍。",opts:["頹","沉","盡"]},
+  {before:"實是欲界之",blank:"仙都",after:"。",opts:["勝景","仙都","佳境"]}
+];
+function levelCloze(){
+  let idx=0,wrong=0;
+  function draw(){const c=CLOZE[idx];
+    panel.innerHTML='<span class="lv-tag">第四關 · 填空補全（'+(idx+1)+'/'+CLOZE.length+'）</span>'+
+      '<h2 class="q-title">補上那個最傳神的字</h2><p class="q-sub">原文用字極精，選出<b>原字</b>填入，體會為何非它不可。</p>'+
+      '<div class="cloze">'+c.before+'<span class="blank" id="bk">＿＿</span>'+c.after+'</div>'+
+      '<div class="cards" id="opts"></div><div class="feedback" id="fb"></div>'+actionsHTML(true);
+    const optsEl=panel.querySelector('#opts'),bk=panel.querySelector('#bk'),fb=panel.querySelector('#fb');
+    shuffle(c.opts.slice()).forEach(o=>{const b=document.createElement('button');b.className='card';b.textContent=o;
+      b.onclick=()=>{Array.from(optsEl.children).forEach(x=>x.disabled=true);bk.textContent=o;
+        if(o===c.blank){b.classList.add('right');feedback(fb,'✓ 正是「'+c.blank+'」。',true);setTimeout(()=>{idx++;idx<CLOZE.length?draw():fin();},700);}
+        else{b.classList.add('wrong');wrong++;bk.textContent=c.blank;Array.from(optsEl.children).forEach(x=>{if(x.textContent===c.blank)x.classList.add('right');});feedback(fb,'✗ 課文原字是「'+c.blank+'」，更見動態神采。',false);setTimeout(()=>{idx++;idx<CLOZE.length?draw():fin();},1300);}};
+      optsEl.appendChild(b);});
+    wireActions(null);
+  }
+  function fin(){addScore(wrong===0?20:14);markSolved();}
+  draw();
+}
+
+/* 關卡5：融會貫通 */
+const QUIZ=[
+  {q:"本文作者是南朝哪位『山中宰相』？",opts:["陶淵明","陶弘景","謝靈運","柳宗元"],a:1,tip:"陶弘景，隱居茅山，人稱『山中宰相』。"},
+  {q:"文末『康樂』指的是哪位以山水詩著稱的詩人？",opts:["李白","謝靈運","王維","孟浩然"],a:1,tip:"謝靈運襲封康樂公，是山水詩鼻祖。"},
+  {q:"『曉霧將歇』與『夕日欲頹』在寫景時間上構成——",opts:["由春到冬","由早到晚","由近到遠","由虛到實"],a:1,tip:"一早一晚，見出一日之中景色皆美。"},
+  {q:"『沉鱗競躍』『猿鳥亂鳴』主要體現景物的什麼特點？",opts:["色彩絢麗","靜謐無聲","生機與動態","荒涼寂寥"],a:2,tip:"由靜景轉入動景，動靜相襯，生趣盎然。"},
+  {q:"『實是欲界之仙都』抒發了作者怎樣的情感？",opts:["對仕途的失意","對山水的沉醉讚歎","對友人的思念","對時光的哀嘆"],a:1,tip:"視人間美景如仙境，讚歎陶醉，隱含歸隱之樂。"}
+];
+function levelQuiz(){
+  let idx=0,wrong=0;
+  function draw(){const q=QUIZ[idx];
+    panel.innerHTML='<span class="lv-tag">第五關 · 融會貫通（'+(idx+1)+'/'+QUIZ.length+'）</span>'+
+      '<h2 class="q-title">'+q.q+'</h2><p class="q-sub">最後一程。答對即為山水點上夕陽，鈐印成境。</p>'+
+      '<div class="cards" id="opts" style="flex-direction:column"></div><div class="feedback" id="fb"></div>'+actionsHTML(true);
+    const optsEl=panel.querySelector('#opts'),fb=panel.querySelector('#fb');
+    q.opts.forEach((o,i)=>{const b=document.createElement('button');b.className='card';b.textContent=o;
+      b.onclick=()=>{Array.from(optsEl.children).forEach(c=>c.disabled=true);
+        if(i===q.a){b.classList.add('right');feedback(fb,'✓ '+q.tip,true);}
+        else{b.classList.add('wrong');wrong++;optsEl.children[q.a].classList.add('right');feedback(fb,'✗ '+q.tip,false);}
+        setTimeout(()=>{idx++;idx<QUIZ.length?draw():fin();},1250);};
+      optsEl.appendChild(b);});
+    wireActions(null);
+  }
+  function fin(){addScore(wrong===0?20:14);markSolved();}
+  draw();
+}
+
+/* 共用操作 */
+function actionsHTML(noRetry){
+  return '<div class="actions"><div class="score">已得 <b id="sc">'+state.score+'</b> 分</div><div>'+
+    (noRetry?'':'<button class="btn ghost" id="retry" style="margin-right:10px">重新排列</button>')+
+    '<button class="btn" id="next" disabled>喚起此景 →</button></div></div>';
+}
+function wireActions(rf){
+  const r=panel.querySelector('#retry'); if(r&&rf)r.onclick=rf;
+  const n=panel.querySelector('#next'); if(n)n.onclick=goNext;
+}
+function markSolved(){
+  reveal3D(LEVELS[state.i].key);
+  renderSteps();
+  const n=panel.querySelector('#next');
+  if(n){n.disabled=false;n.textContent=state.i<LEVELS.length-1?'喚起此景 · 續展山水 →':'鈐印成境 · 觀全圖 ✦';}
+  const r=panel.querySelector('#retry'); if(r)r.disabled=true;
+  const sc=panel.querySelector('#sc'); if(sc)sc.textContent=state.score;
+}
+function goNext(){
+  if(state.i<LEVELS.length-1){state.i++;renderSteps();renderLevel();window.scrollTo({top:0,behavior:'smooth'});}
+  else finale();
+}
+function renderLevel(){
+  const k=LEVELS[state.i].key;
+  ({order:levelOrder,word:levelWord,scene:levelScene,cloze:levelCloze,quiz:levelQuiz})[k]();
+}
+
+/* 卷尾 */
+function finale(){
+  [gMount,gWater,gCliff,gForest,gSun,gMist,gBirds].forEach(g=>{g.visible=true;if(g.scale.x<0.9)revealGroup(g,1.2);});
+  if(!reduceMotion){controls.autoRotateSpeed=1.4;}
+  let rank='入門遊者',word='已識山川之美，可再讀一遍原文，字字回味。';
+  if(state.score>=96){rank='與謝公同遊';word='字詞、景象、章法皆通！正如陶弘景所歎——能「與其奇」者，捨你其誰。';}
+  else if(state.score>=82){rank='仙都座上客';word='大體通透，個別字詞再鞏固，便是欲界仙都的常客了。';}
+  else if(state.score>=66){rank='山水尋幽人';word='已入佳境，重讀晨昏動靜之景，體會動靜相襯之妙。';}
+  renderSteps();
+  panel.innerHTML='<div class="finale"><span class="lv-tag">境 · 成</span>'+
+    '<h2>實是欲界之仙都</h2><div class="bigseal"><span>與其<br>奇者</span></div>'+
+    '<div class="rank">'+rank+'</div>'+
+    '<div class="poem">山川之美，古來共談。<br>高峰入雲，清流見底。<br>曉霧將歇，猿鳥亂鳴；<br>夕日欲頹，沉鱗競躍。</div>'+
+    '<p class="q-sub" style="margin:0 auto 16px;max-width:520px">'+word+'</p>'+
+    '<div class="score" style="margin-bottom:14px">最終得分　<b>'+state.score+'</b> / 100</div>'+
+    '<button class="btn" id="again">重展新境 · 再遊一次</button></div>';
+  panel.querySelector('#again').onclick=()=>{
+    state.i=0;state.score=0;
+    [gMount,gWater,gCliff,gForest,gSun,gMist,gBirds].forEach(g=>{g.visible=false;g.scale.setScalar(0.0001);});
+    setSky(skyDay); sunLight.color.setHex(0xfff2d8); controls.autoRotateSpeed=0.55;
+    renderSteps();renderLevel();window.scrollTo({top:0,behavior:'smooth'});
+  };
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+renderSteps();
+renderLevel();
+</script>
+</body>
+</html>
